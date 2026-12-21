@@ -152,6 +152,37 @@ You can exchange this short lived access token for a longer lived version. Read 
 
 If you use the server-side flow, Facebook will give you back a longer lived access token (~ 60 days).
 
+## Testing locally and in CI
+
+Testing Facebook sign-in normally means registering a Facebook app, adding valid redirect URIs, and working around automated-login blocks. Outside production, you can point this strategy at [Mockatoo](https://mockatoo.globalunderdog.com), a hosted mock Facebook OAuth provider, using `client_options`. Set `token_url` in full. `URI.join` would otherwise drop the `/facebook/graph` path prefix.
+
+```ruby
+facebook_options = {
+  scope: 'email,public_profile',
+  info_fields: 'email,name'
+}
+
+if ENV['RAILS_ENV'] != 'production'
+  origin = 'https://app.mockatoo.globalunderdog.com'
+  facebook_options[:client_options] = {
+    site: "#{origin}/facebook/graph",
+    authorize_url: "#{origin}/facebook/dialog/oauth",
+    token_url: "#{origin}/facebook/graph/oauth/access_token"
+  }
+end
+
+Rails.application.config.middleware.use OmniAuth::Builder do
+  provider :facebook,
+    ENV.fetch('FACEBOOK_APP_ID') { ENV['RAILS_ENV'] == 'production' ? raise('Set FACEBOOK_APP_ID') : 'mockatoo' },
+    ENV.fetch('FACEBOOK_APP_SECRET') { ENV['RAILS_ENV'] == 'production' ? raise('Set FACEBOOK_APP_SECRET') : 'mockatoo-secret' },
+    facebook_options
+end
+```
+
+Production still uses your real Facebook app and credentials.
+
+See the [Rails + OmniAuth guide](https://mockatoo.globalunderdog.com/docs/rails) and a [working Rails example](https://github.com/mockatoo/examples/tree/main/omniauth-rails).
+
 ## Supported Rubies
 
 - Ruby MRI (3.0, 3.1, 3.2 and 3.3)
